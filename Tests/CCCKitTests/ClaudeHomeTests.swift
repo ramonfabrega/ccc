@@ -39,10 +39,13 @@ import Testing
     /// The scrub that cost a boundary: every marker goes, the home stays.
     @Test func aChildLosesEveryMarkerAndKeepsItsHome() {
         let environment = ["CLAUDE_CODE_CHILD_SESSION": "1", "CLAUDECODE": "1", "CLAUDE_JOB_DIR": "/x/jobs/b87b7169",
-                           "CLAUDE_CONFIG_DIR": "/x/.claude-work", "PATH": "/usr/bin"]
-        #expect(ClaudeHome.childEnvironment(environment) == ["CLAUDE_CONFIG_DIR": "/x/.claude-work", "PATH": "/usr/bin"])
+                           "CLAUDE_CONFIG_DIR": "/x/.claude-work", "PATH": "/usr/bin", "CCC_CONTROL_SOCKET": "/x/control.sock"]
+        #expect(ClaudeHome.childEnvironment(environment)
+                == ["CLAUDE_CONFIG_DIR": "/x/.claude-work", "PATH": "/usr/bin", "CCC_CONTROL_SOCKET": "/x/control.sock"])
         #expect(ClaudeHome.scrubbedMarkers(environment) == ["CLAUDE_CODE_CHILD_SESSION": "", "CLAUDECODE": "", "CLAUDE_JOB_DIR": ""])
-        // A hop is told its home in its own words; nothing of ours rides.
+        // A hop is told its home in its own words; nothing of ours rides —
+        // least of all this home's socket, which would answer the far
+        // ccc's roster read with this home's rows.
         #expect(ClaudeHome.foreignEnvironment(environment) == ["PATH": "/usr/bin"])
     }
 

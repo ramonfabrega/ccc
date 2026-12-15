@@ -646,9 +646,9 @@ its own); **a field in the Add Host sheet** (`hosts.json` is the twin
 until then); **`ccc clear` on a second home's row** (the arm is kept by
 the ccc standing there, and no app serves that home to fire it);
 **pane verbs typed from a second-home shell** (the window listens on
-the default home's socket). **Unproved live**: a spawn into and an
-attach to the second home — both are the roster's hop with other words
-after it, and neither has been run against the work account.
+the default home's socket). **Unproved live**: the ssh form — a second
+home on another Mac — which a job cannot reach (`docs/EVIDENCE.md`
+"two homes, live").
 
 ## 5. Negations held (claims the plan assumes; go in holding the opposite)
 

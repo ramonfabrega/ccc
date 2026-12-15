@@ -143,8 +143,14 @@ public struct ClaudeHome: Sendable, Equatable {
 
     /// The environment for a child that is handed its home in its own
     /// words (`ClaudeCLI.hop`): nothing of this process's home or markers
-    /// may ride along.
+    /// may ride along — **and none of ccc's own overrides**. `CCC_*`
+    /// names *this* home's files, and the child is a ccc standing in
+    /// another: handed `CCC_CONTROL_SOCKET` it asks this process for its
+    /// roster and gets this home's rows back under the other's name.
+    /// Found 2026-12-15 by the guard that exists for exactly that answer
+    /// (docs/EVIDENCE.md "two homes"). Over ssh nothing rides either, so
+    /// the two hops now start from the same nothing.
     public static func foreignEnvironment(_ environment: [String: String]) -> [String: String] {
-        environment.filter { !$0.key.hasPrefix("CLAUDE") }
+        environment.filter { !$0.key.hasPrefix("CLAUDE") && !$0.key.hasPrefix("CCC_") }
     }
 }

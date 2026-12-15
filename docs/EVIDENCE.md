@@ -6939,3 +6939,44 @@ CLAUDE_CONFIG_DIR ; cd / && env` printed the expanded path.
 Suite: 671 tests in 74 suites, 669 pass. The two that fail are
 `RosterPollerTests`' hosts.json pair, which run a real `ssh studio` and
 fail in a job for that same reason, at HEAD as well.
+
+## two homes, live (2026-12-15)
+
+Ramon: *"can do the live spawn/test on faro … use haiku"*. Two probe
+sessions in a folder the second home already trusts, both removed; a
+private ccc throughout. `7396805` is the slice; this is what it did.
+
+```
+ccc spawn --host faro --cwd …/faro-demo/corvo-plain --model haiku --no-rc …
+  → faro:1f84585d      ledger: host faro · account ~/.claude-faro · parent b87b7169
+CLAUDE_CONFIG_DIR=~/.claude-faro ccc spawn …        (typed standing there, markers and all)
+  → 4dc2d691           ledger: host local · account ~/.claude-faro
+claude agents, no marker and no home   → 27 rows, neither probe
+claude agents, the second home         → 12 rows, both probes
+ccc attach faro:1f84585d --headless    → the PTY's child:
+  /bin/sh -c CLAUDE_CONFIG_DIR=~/.claude-faro; export CLAUDE_CONFIG_DIR; eval "$*" ccc …/claude attach 1f84585d
+ccc snapshot                           → "New MCP server found in this project: quickbooks …"
+ccc stop / rm, one through the hop, one standing there → both removed; 27 and 10 again
+```
+
+The second spawn is the leak from "two homes" closed: before today its
+child would have been one of the 27. The pane is the folder's own MCP
+approval, which nobody answered — so neither probe ran a turn, and the
+row said so first (`blocked`, *"1 new MCP server needs approval"*, read
+from the second home's job file by the ccc standing there).
+
+**The bug the proof found.** With the headless ccc serving the private
+socket, `ccc stats` read:
+
+```
+faro  rows 11  FAILING ×2 (rows stale): its ccc answered for ~/.claude, not ~/.claude-faro
+```
+
+The far ccc is a child of this process through a local shell, so it
+inherited `CCC_CONTROL_SOCKET`, asked *this* ccc for `local`, and was
+handed the first home's roster — which the guard refused, twice, as
+written. Any `CCC_*` override names this home's files; a hop now
+starts without them (`ClaudeHome.foreignEnvironment`), as it always
+has over ssh. After: `faro  last 328 ms  rows 11`, no failure.
+
+**Still unproved**: the ssh form, from a Mac that can ssh.
