@@ -7043,6 +7043,13 @@ standing in a home that is not there fails its poll with the reason
 no Claude home at /Users/rf-air/.claude-faro …`, exit 1, which crosses
 the hop as the far side's failure.
 
-**Unreleased** — 0.1.51 on air needs the `~` quoted:
-`ccc hosts add studio-faro --ssh studio --config-dir '~/.claude-faro'`,
-and `ccc hosts check studio-faro` must then read `ccc 10 sessions`.
+**And with the `~` quoted, on air's 0.1.51** — the ssh form, proved:
+
+```
+~ ❯ ccc hosts add studio-faro --ssh studio --config-dir '~/.claude-faro'
+added studio-faro (ssh studio, account ~/.claude-faro, …, roster via ccc /opt/homebrew/bin/ccc, home /Users/rf-studio)
+studio-faro  ok     273 ms  ccc 10 sessions, 10 with a model  ccc 0.1.51 (300)
+```
+
+Ten sessions, every one with a model, joined by studio's ccc standing
+in the second home and carried over ssh.

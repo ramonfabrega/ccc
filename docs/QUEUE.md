@@ -206,12 +206,12 @@ queue line. `PermissionRequest` is documented with a `decision` object and
 `ccc hook` already receives Notification over the socket; the new part is a
 hook that blocks and answers.
 
-**Reply has a documented path** (address and caveats: `docs/HARNESS.md`
-"The session inbox socket") and **what is left is one probe**: the line's
-format is undocumented and in the CLI's bytecode, and a probe from a
-session was refused by the auto-mode classifier — correctly, since writing
-to an IPC socket reads as injection. Run it as `! python3 …`; `ccc reply
-<ref> "<text>"` is a small twin after.
+**Reply has a documented path** (`docs/HARNESS.md` "The session inbox
+socket") and **what is left is one probe**: the line's format is in the
+CLI's bytecode, and a probe from a session was refused by the classifier —
+correctly, a write to an IPC socket reads as injection. Run it as `!
+python3 …`. **It is now the first step of the cross-vendor send** Ramon
+asked for 2026-12-15 (`ccc tell`; accounts shipped): `docs/DESIGN.md` §12a.
 
 **A ccc phone must earn its place on something other than unblocking** (RC
 ships that, with no third-party entry point) and **breaks exactly one

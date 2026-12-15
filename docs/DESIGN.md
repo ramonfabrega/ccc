@@ -646,9 +646,34 @@ its own); **a field in the Add Host sheet** (`hosts.json` is the twin
 until then); **`ccc clear` on a second home's row** (the arm is kept by
 the ccc standing there, and no app serves that home to fire it);
 **pane verbs typed from a second-home shell** (the window listens on
-the default home's socket). **Unproved live**: the ssh form — a second
-home on another Mac — which a job cannot reach (`docs/EVIDENCE.md`
-"two homes, live").
+the default home's socket). All three hops are proved, the ssh one by
+air (`docs/EVIDENCE.md` "two homes, live", "the home that was air's").
+
+### 12a. The send is next, and is not designed (2026-12-15)
+
+The other half of the same ask: *"a message board / send message tool …
+so we can communicate between agy claude codex"*, as lanes and handoff
+targets. lore's proposal, unratified: one verb that resolves a name to
+its vendor's delivery leg, usable from any harness because every
+harness has a shell; an id per send in a ledger lore pairs the halves
+with. What is known going in:
+
+- **The verb is not `send`** — that types into the attached pane.
+  `ccc tell <ref> <message>` is the working name.
+- **The legs** (lore's scout, read off versions since updated — re-read
+  before building): Codex busy `codex queue --thread <id> --message`,
+  idle `turn/start` on its app-server socket, reply by `Stop` hook; agy
+  `agy --conversation <id> -p='…'`, about 21.5k input tokens a call.
+- **The Claude leg is the unknown.** A background session has no
+  shell-callable inbox ccc has used. The queue's "Reply has a
+  documented path" is the probe that settles it, and it is Ramon's to
+  type. Start there: a send that reaches two vendors of three is a
+  different design.
+- **A send never crosses accounts**, and its ledger is a file of its
+  own — a spawn line requires `child`, so the spawn ledger's reader
+  would skip every send.
+- **Rostering Codex and agy threads amends §2** (a client of the Claude
+  harness). An explicit `codex:<thread>` address does not.
 
 ## 5. Negations held (claims the plan assumes; go in holding the opposite)
 
