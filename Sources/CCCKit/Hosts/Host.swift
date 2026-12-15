@@ -44,25 +44,40 @@ public struct Host: Codable, Sendable, Equatable, Identifiable {
     /// reads as it always did; `ccc hosts mute|unmute` are the twins of
     /// the View menu's item, and this key is the hand-edit.
     public var mute: Bool?
+    /// **The account**: the Claude home this host's sessions live under
+    /// (`CLAUDE_CONFIG_DIR`), when it is not the one the far side's shell
+    /// would pick by itself. Left unexpanded like `claude` — `~/.claude-faro`
+    /// is the far shell's `~` to expand. With no `ssh` it is a second home
+    /// on this Mac: a host whose hop is a local shell (`ClaudeHome`,
+    /// `ClaudeCLI.hop`). `nil` is every host before 2026-12-15.
+    public var configDir: String?
 
     public var id: String { name }
-    public var isLocal: Bool { ssh == nil }
+    /// This process answers for the host's sessions itself: it reads their
+    /// job files and transcripts and runs `claude` directly. False for
+    /// another Mac **and for another home on this one** — either way the
+    /// rows come back from a ccc standing over there.
+    public var isLocal: Bool { ssh == nil && configDir == nil }
+    /// The host's filesystem is this Mac's — `local`, or a second home
+    /// here. What a path means, as opposed to who reads the roster.
+    public var isThisMac: Bool { ssh == nil }
     public var isMuted: Bool { mute == true }
 
     public init(name: String, ssh: String? = nil, claude: String? = nil, ccc: String? = nil, home: String? = nil,
-                mute: Bool? = nil) {
+                mute: Bool? = nil, configDir: String? = nil) {
         self.name = name
         self.ssh = ssh
         self.claude = claude
         self.ccc = ccc
         self.home = home
         self.mute = mute
+        self.configDir = configDir
     }
 
     /// `cwd` with this host's home shortened to `~`. Local uses this
     /// process's home; a remote host needs `home` learned first.
     public func shortCwd(_ cwd: String) -> String {
-        let home = isLocal ? FileManager.default.homeDirectoryForCurrentUser.path : self.home
+        let home = isThisMac ? FileManager.default.homeDirectoryForCurrentUser.path : self.home
         guard let home, !home.isEmpty, home != "/" else { return cwd }
         if cwd == home { return "~" }
         if cwd.hasPrefix(home + "/") { return "~" + cwd.dropFirst(home.count) }
@@ -79,9 +94,18 @@ public struct Host: Codable, Sendable, Equatable, Identifiable {
         if name.isEmpty { return "a host needs a name" }
         if name.contains(":") { return "host name '\(name)' contains ':', which separates host from id in `host:id`" }
         if name.contains(where: \.isWhitespace) { return "host name '\(name)' contains whitespace" }
+        if let configDir {
+            guard configDir.hasPrefix("/") || configDir.hasPrefix("~/") else {
+                return "config dir '\(configDir)' of host '\(name)' is not a path; write it from `/` or `~/`"
+            }
+            if let problem = Self.shellSafe(configDir, what: "config dir") { return problem }
+            if name == Self.localName {
+                return "`local` is the home ccc was started in; give the second home a name of its own (`ccc hosts add <name> --config-dir \(configDir)`)"
+            }
+        }
         if isLocal { return nil }
         guard let claude, !claude.isEmpty else {
-            return "host '\(name)' has no claude path; a non-interactive ssh has no claude on PATH (experiment 3)"
+            return "host '\(name)' has no claude path; a non-interactive \(ssh == nil ? "shell" : "ssh") has no claude on PATH (experiment 3)"
         }
         // The remote command words are handed to ssh unquoted so the remote
         // shell expands a leading `~`. That only holds while they cannot be
@@ -109,9 +133,7 @@ public struct HostConfig: Codable, Sendable, Equatable {
 
     public static var defaultPath: String {
         if let override = ProcessInfo.processInfo.environment["CCC_HOSTS"], !override.isEmpty { return override }
-        return FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appending(path: "ccc/hosts.json").path
+        return ClaudeHome.support("hosts.json")
     }
 
     /// What a load produced: the usable hosts, and every reason a host was

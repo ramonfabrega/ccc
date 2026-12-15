@@ -6857,3 +6857,85 @@ ccc show       → clutch  blocked · idle   (the top row: the one asking)
 **Ramon's to say**: how the arrival reads when a session is opened, and
 whether a notice lands somewhere sensible over the wide roster — neither
 has been seen on a screen.
+
+## two homes (2026-12-15)
+
+Ramon, through lore: *"which of our tools should own/manage the subs. i
+presume ccc"*, *"ccc should be able to handle multiple claude subs"*.
+Design in `docs/DESIGN.md` §12; the harness facts in `docs/HARNESS.md`
+"One daemon per home".
+
+**The harness, before any code** (2.1.321, every `CLAUDE*` marker unset,
+the variable the only difference):
+
+```
+claude agents --json --all                                   → 27 rows  done 19 · stopped 3 · working 3 · blocked 2
+CLAUDE_CONFIG_DIR=~/.claude-faro claude agents --json --all  → 10 rows  done 9 · blocked 1
+daemon.lock pid   ~/.claude 21730   ~/.claude-faro 24571     same row keys in both
+```
+
+**What ccc did with that before today, by reading it**: `Spawn` and
+`AttachSession` removed every variable beginning `CLAUDE`, the home
+with them, while the roster read inherited the environment and the job
+reader hard-coded `~/.claude/jobs`. So inside a second-home session
+`ccc list` read that home's roster against the first home's job files,
+and `ccc spawn` started its child on the first account.
+
+**After, with a private ccc** (its own host list, socket, marks and
+ledger; the app never asked) and the far side this build:
+
+```
+ccc hosts add faro --config-dir ~/.claude-faro
+  → added faro (this Mac, account ~/.claude-faro, claude …, roster via ccc …)
+ccc hosts check
+  → local  ok  138 ms  claude 27 sessions
+    faro   ok  498 ms  ccc 10 sessions, 10 with a model      (first run, cold)
+ccc list --json, grouped by (host, account)
+  → (local, null) 27   (faro, ~/.claude-faro) 10 — 10 with a model, 10 with a job line
+ccc accounts
+  → local ~/.claude       claude_max
+    faro  ~/.claude-faro  Faro Finance  claude_team
+```
+
+**The tick's price**, five runs each, ms: `claude agents` in the first
+home 134 136 137 134 128; in the second 138 143 143 142 135; `ccc list`
+standing in the second (what the hop runs) 174 178 175 178 170; the
+hop itself 183 184 183 184 192. A second home costs one `claude agents`
+plus **about 45 ms** of ccc — a cold process and a cold model join for
+ten rows, every tick, because no app serves that home's socket.
+
+**The guard, against the installed 0.1.50 (296) as the far side**:
+
+```
+ccc hosts check faro-old   (before the check learned the guard)
+  → ok  158 ms  ccc 10 sessions, 10 with a model  ccc 0.1.50 (296)      ← wrong, and it said ok
+ccc list --host faro-old   → exit 1, no rows:
+  its ccc answered for ~/.claude, not ~/.claude-faro — it predates homes; update it, or
+  `ccc hosts add faro-old --no-ccc` reads the harness instead
+ccc hosts add faro-old --config-dir ~/.claude-faro --no-ccc → 10 rows, every one ~/.claude-faro
+```
+
+`hosts check` runs its own decode, so it passed rows the poller
+refused; it now makes the same refusal (`ClaudeCLI.strayAccount`).
+With no override in the way an old far side would not even have read
+the right roster: it would have asked the app's socket and returned the
+first home's 27 rows under the second's name.
+
+**Found by a shell quirk**: a `VAR=x fn` assignment before a shell
+*function* outlives the call, so one proof script ran its second half
+standing in the second home — where `ccc hosts add faro --config-dir
+~/.claude-faro` answered *"is the home this ccc stands in, which is
+`local` already"* and `ccc hosts` named its file under
+`ccc/homes/-Users-rf-studio--claude-faro/`. Both are the design working.
+
+**Not run**: a spawn into the second home and an attach to one of its
+sessions. Either costs a turn on the work plan or resizes a session
+someone may be watching, and neither was asked for. **Nor the ssh form**
+(a second home on another Mac): this job's `ssh studio` dies at host
+key verification, so its prefix is pinned by shape and by zsh reading
+the same words — `CLAUDE_CONFIG_DIR=~/.claude-faro ; export
+CLAUDE_CONFIG_DIR ; cd / && env` printed the expanded path.
+
+Suite: 671 tests in 74 suites, 669 pass. The two that fail are
+`RosterPollerTests`' hosts.json pair, which run a real `ssh studio` and
+fail in a job for that same reason, at HEAD as well.

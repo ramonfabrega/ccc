@@ -105,9 +105,9 @@ extension ClaudeCLI {
     /// passthrough fallback.
     public func forget(id: String, jobsDirectory: URL = DraftProbe.defaultJobsDirectory) async throws -> ForgetResult {
         guard host.isLocal else {
-            guard let ccc = host.ccc, let destination = host.ssh else { throw ForgetError.noRemoteCCC(host.name) }
+            guard let ccc = host.ccc, let hop = hop(tty: false) else { throw ForgetError.noRemoteCCC(host.name) }
             try prepareControlDirectory()
-            let result = try await run(sshPrefix(tty: false, destination: destination) + [ccc, "forget", id, "--json"],
+            let result = try await run(hop + [ccc, "forget", id, "--json"],
                                        accepting: [0, 1], program: "ccc")
             if let answer = try? JSONDecoder().decode(ForgetResult.self, from: result.stdout) { return answer }
             let said = (String(decoding: result.stdout, as: UTF8.self) + result.stderr)

@@ -18,7 +18,7 @@ import Testing
     /// mechanism that stops the manifest going stale the way the string
     /// literal did.
     static let dispatched = [
-        "hosts", "list", "archive", "unarchive", "pin", "unpin", "watch", "hook",
+        "hosts", "accounts", "list", "archive", "unarchive", "pin", "unpin", "watch", "hook",
         "spawn", "new", "spawns", "attach", "show", "lore", "detach", "stop", "rm", "forget",
         "base", "merge", "update", "fetch", "pull", "ff", "push", "shell", "clear",
         "snapshot", "send", "select", "copy", "links", "focus", "resize",

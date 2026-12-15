@@ -380,6 +380,13 @@ public struct SessionRow: Codable, Sendable, Equatable, Identifiable {
     /// the hop like the model; nil off the wire from an older ccc, and nil
     /// for an interactive session, which has no job directory.
     public var job: JobInfo?
+    /// The Claude home the row was read from, when it is not `~/.claude`
+    /// (`ClaudeHome.label`). Set where the roster is read and carried
+    /// across the hop, and it is how a host with a configured home is
+    /// *checked* rather than trusted: a ccc that predates homes answers
+    /// with the default home's rows whatever it was asked, and those rows
+    /// say nothing here (`HostPoller`).
+    public var account: String?
 
     /// The address: what `ccc attach` takes and the roster's row identity.
     public var ref: SessionRef { SessionRef(host: host, id: session.id) }
@@ -414,7 +421,7 @@ public struct SessionRow: Codable, Sendable, Equatable, Identifiable {
 
     public init(session: Session, host: String = Host.localName, model: String?, attached: Bool,
                 archived: Bool = false, pinned: Bool = false, draft: Bool = false, worktree: WorktreeInfo? = nil,
-                job: JobInfo? = nil) {
+                job: JobInfo? = nil, account: String? = nil) {
         self.session = session
         self.host = host
         self.model = model
@@ -424,6 +431,7 @@ public struct SessionRow: Codable, Sendable, Equatable, Identifiable {
         self.draft = draft
         self.worktree = worktree
         self.job = job
+        self.account = account
     }
 
     /// Lenient on everything ccc adds, because these rows now arrive over
@@ -444,6 +452,7 @@ public struct SessionRow: Codable, Sendable, Equatable, Identifiable {
         draft = try container.decodeIfPresent(Bool.self, forKey: .draft) ?? false
         worktree = try? container.decodeIfPresent(WorktreeInfo.self, forKey: .worktree)
         job = try? container.decodeIfPresent(JobInfo.self, forKey: .job)
+        account = try? container.decodeIfPresent(String.self, forKey: .account)
     }
 }
 
@@ -784,7 +793,9 @@ public enum ControlSocket {
         if let override = ProcessInfo.processInfo.environment["CCC_CONTROL_SOCKET"], !override.isEmpty {
             return override
         }
-        return standardPath
+        // A ccc standing in another home has a socket of its own, so it
+        // never takes the app's roster — the default home's — for its own.
+        return ClaudeHome.support("control.sock")
     }
 
     /// The path with no override: the one ccc.app serves when it is
@@ -792,8 +803,6 @@ public enum ControlSocket {
     /// carry a shell's environment. `AppWake` compares against it — an
     /// app woken for a private socket would never answer on it.
     public static var standardPath: String {
-        FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appending(path: "ccc/control.sock").path
+        ClaudeHome.default.supportDirectory.appending(path: "control.sock").path
     }
 }

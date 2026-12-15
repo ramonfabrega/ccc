@@ -56,11 +56,12 @@ final class NewSessionModel {
 
     func home(of host: String) -> String {
         guard let entry = hosts.first(where: { $0.name == host }) else { return "~" }
-        if entry.isLocal { return FileManager.default.homeDirectoryForCurrentUser.path }
+        if entry.isThisMac { return FileManager.default.homeDirectoryForCurrentUser.path }
         return entry.home ?? "~"
     }
 
-    var isLocal: Bool { hosts.first { $0.name == host }?.isLocal ?? true }
+    /// The folder is on this Mac — `local`, or a second home here.
+    var isLocal: Bool { hosts.first { $0.name == host }?.isThisMac ?? true }
     var isDraft: Bool { request.isDraft }
 
     /// The words as they will run. A local cwd is this Mac's to expand.

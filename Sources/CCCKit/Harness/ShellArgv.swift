@@ -8,10 +8,10 @@ extension ClaudeCLI {
     /// remote shell's to expand: no local shell ever sees these words, the
     /// PTY execs them.
     public func shellArgv(cwd: String, environment: [String: String] = ProcessInfo.processInfo.environment) -> [String] {
-        guard let destination = host.ssh else {
+        guard let hop = hop(tty: true) else {
             return [Self.loginShell(environment), "-l"]
         }
-        return sshPrefix(tty: true, destination: destination) + ["cd \(Self.shellQuoted(cwd)) && exec $SHELL -l"]
+        return hop + ["cd \(Self.shellQuoted(cwd)) && exec $SHELL -l"]
     }
 
     /// `$SHELL` as launchd hands it to a GUI app, else zsh, which every

@@ -286,6 +286,26 @@ line's own shape is **not documented and not yet measured**.
 - The only promise: an older CLI updating `state.json` preserves fields it
   does not recognize; `roster.json` follows the same rule.
 
+## One daemon per home (`CLAUDE_CONFIG_DIR`)
+
+Observable, undocumented, measured 2026-12-15 on 2.1.321
+(`docs/EVIDENCE.md` "two homes").
+
+- `CLAUDE_CONFIG_DIR=<dir>` moves everything the harness keeps:
+  `<dir>/daemon/`, `<dir>/daemon.lock` (its own pid), `<dir>/jobs/`,
+  `<dir>/projects/`, `<dir>/settings.json`. Two homes run two daemons
+  at once and each `claude agents --json --all` lists only its own.
+- The row shape is the same in both. Ids are minted per daemon, so a
+  short id is an address only together with its home.
+- `.claude.json` — the login (`oauthAccount`: `emailAddress`,
+  `organizationName`, `organizationType`, `userRateLimitTier`, …) and
+  the folder trust — is **inside** a named home and **beside** the
+  default one (`~/.claude.json`). Trust is therefore per home too.
+- The credential is per home: keychain services `Claude Code-credentials`
+  and `Claude Code-credentials-<8 hex>` (relayed by lore, not read here).
+- A child that inherits the variable is in that home; one that loses it
+  is in `~/.claude`. Nothing else selects the daemon.
+
 ## Experiments (resolve before the feature that needs them)
 
 1. Open a plain foreground `claude` and run `claude agents --json --all`: does

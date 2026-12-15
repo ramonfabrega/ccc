@@ -272,6 +272,16 @@ public final class HostPoller {
                     row.attached = SessionRef(host: hostName, id: row.session.id) == attached
                     rows.append(row)
                 }
+                // A host with a home of its own is believed only when its
+                // rows name that home. A ccc from before 2026-12-15 ignores
+                // the home it is started in and answers from the app's
+                // socket — the *default* home's roster, under this host's
+                // name. One account's sessions shown as another's is the
+                // one thing this must never draw, so it is a failed poll.
+                if let stray = cli.strayAccount(in: rows) {
+                    fail("\(hostName): \(stray)", started: started)
+                    return
+                }
                 state.rows = rows
                 state.issues = issues
                 succeed(started)
@@ -293,6 +303,10 @@ public final class HostPoller {
         let attached = attachedRef
         let known = transcriptPaths
         let hostName = state.host
+        // Which home these rows are read from: the one this process stands
+        // in for `local`, the configured one for a hop read through the
+        // harness (no ccc there to say so itself).
+        let account = cli.host.isLocal ? ClaudeHome.current.label : cli.expectedAccount
         // Model lookups touch the filesystem; keep them off the main actor.
         let isLocal = cli.host.isLocal
         let joinStarted = ContinuousClock.now
@@ -338,7 +352,7 @@ public final class HostPoller {
                 // per moved sha — steady state costs no process at all.
                 let worktree = isLocal ? worktrees.info(forCwd: session.cwd) : nil
                 return SessionRow(session: session, host: hostName, model: model, attached: ref == attached, draft: draft,
-                                  worktree: worktree, job: job)
+                                  worktree: worktree, job: job, account: account)
             }
             return (rows, found, lookups, unresolved)
         }.value

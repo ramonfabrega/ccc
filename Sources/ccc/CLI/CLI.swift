@@ -91,6 +91,8 @@ enum CLI {
                 return hook(settings: rest.contains("--settings"), json: json)
             case "hosts":
                 return try await hosts(rest, json: json)
+            case "accounts":
+                return await accounts(host: stringFlag("--host", rest), json: json)
             case "attach":
                 guard let text = rest.first(where: { !$0.hasPrefix("--") }) else { return usage() }
                 guard let ref = SessionRef.parse(text) else {
@@ -1164,7 +1166,7 @@ enum CLI {
         // Item 19b: the disk the session would land on. Local only — the
         // far side's ccc guards its own volume, and a `df` over ssh would
         // put a round trip in front of every remote spawn.
-        if !noSpaceCheck, host.isLocal {
+        if !noSpaceCheck, host.isThisMac {
             let probe = spec.cwd ?? FileManager.default.currentDirectoryPath
             if let refusal = SpawnGuard.spaceRefusal(SpawnGuard.space(at: probe), floorGB: SpawnGuard.floorGB()) {
                 stderr("ccc: \(refusal)")
@@ -1377,6 +1379,45 @@ enum CLI {
     /// reports what came back and how long it took. Run it twice and the
     /// second is the multiplexed connection (`ControlPersist`) not paying a
     /// handshake, which is the whole reason the master socket exists.
+    /// `ccc accounts`: who each host's Claude home is logged in as. One
+    /// row per host, each read by a ccc standing in that home.
+    static func accounts(host name: String?, json: Bool) async -> Int32 {
+        let loaded = HostConfig.load()
+        for issue in loaded.issues { stderr("ccc: \(issue)") }
+        if let name, loaded.config.host(named: name) == nil {
+            stderr("ccc: unknown host '\(name)' (known: \(loaded.config.hosts.map(\.name).joined(separator: ", ")))")
+            return 2
+        }
+        let targets = loaded.config.hosts.filter { name == nil || $0.name == name }
+        let rows = await withTaskGroup(of: (Int, Account).self) { group -> [Account] in
+            for (index, host) in targets.enumerated() {
+                group.addTask {
+                    guard let cli = ClaudeCLI.of(host) else {
+                        return (index, Account(host: host.name, home: host.configDir ?? "~/.claude",
+                                               error: host.validate() ?? "claude not found"))
+                    }
+                    return (index, await cli.account())
+                }
+            }
+            var found: [(Int, Account)] = []
+            for await row in group { found.append(row) }
+            return found.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+        if json { printJSON(rows) } else {
+            let columns: [(Account) -> String] = [{ $0.host }, { $0.home }, { $0.error ?? $0.email ?? "-" },
+                                                  { $0.error == nil ? $0.organization ?? "-" : "" },
+                                                  { $0.error == nil ? $0.plan ?? "-" : "" }]
+            let widths = columns.map { column in rows.map { column($0).count }.max() ?? 0 }
+            for row in rows {
+                let line = zip(columns, widths).map { column, width in
+                    column(row).padding(toLength: width, withPad: " ", startingAt: 0)
+                }.joined(separator: "  ")
+                print(line.trimmingCharacters(in: .whitespaces))
+            }
+        }
+        return rows.contains { $0.error != nil } ? 1 : 0
+    }
+
     static func hosts(_ rest: [String], json: Bool) async throws -> Int32 {
         let action = rest.first.flatMap { $0.hasPrefix("--") ? nil : $0 } ?? "list"
         var loaded = HostConfig.load()
@@ -1388,16 +1429,17 @@ enum CLI {
             for host in loaded.config.hosts {
                 let name = host.name.padding(toLength: width, withPad: " ", startingAt: 0)
                 let reader = host.isLocal ? "" : "  roster via \(host.ccc.map { "ccc \($0)" } ?? "claude agents (no model column)")"
-                let home = host.isLocal ? "" : "  home \(host.home ?? "(unknown; `ccc hosts check` learns it)")"
+                let home = host.isThisMac ? "" : "  home \(host.home ?? "(unknown; `ccc hosts check` learns it)")"
                 let muted = host.isMuted ? "  (muted)" : ""
-                print("\(name)  \(host.ssh.map { "ssh \($0)" } ?? "(this Mac)")  \(host.claude ?? "")\(reader)\(home)\(muted)")
+                let account = host.configDir.map { "  account \($0)" } ?? ""
+                print("\(name)  \(host.ssh.map { "ssh \($0)" } ?? "(this Mac)")  \(host.claude ?? "")\(account)\(reader)\(home)\(muted)")
             }
             print("\n\(HostConfig.defaultPath)")
             return loaded.issues.isEmpty ? 0 : 3
 
         case "add":
             guard let name = rest.dropFirst().first, !name.hasPrefix("--") else {
-                stderr("ccc: usage: ccc hosts add <name> [--ssh <destination>] [--claude <absolute path>]")
+                stderr("ccc: usage: ccc hosts add <name> [--ssh <destination>] [--config-dir <claude home>] [--claude <absolute path>]")
                 return 2
             }
             // The add itself is `HostSetup.add`, shared with the app's
@@ -1409,7 +1451,8 @@ enum CLI {
                 ssh: stringFlag("--ssh", rest),
                 claude: stringFlag("--claude", rest),
                 ccc: stringFlag("--ccc", rest),
-                wantCCC: !rest.contains("--no-ccc")
+                wantCCC: !rest.contains("--no-ccc"),
+                configDir: stringFlag("--config-dir", rest)
             ) {
             case .failure(let problem):
                 stderr("ccc: \(problem)")
@@ -1419,7 +1462,9 @@ enum CLI {
                 let host = added.host
                 let reader = host.ccc.map { "ccc \($0)" } ?? "claude agents (no model column)"
                 let home = host.home.map { ", home \($0)" } ?? ", home unknown (`ccc hosts check` learns it)"
-                print("added \(name) (ssh \(host.ssh ?? "-"), claude \(host.claude ?? "-"), roster via \(reader)\(home)); `ccc hosts check \(name)` to prove it")
+                let via = host.ssh.map { "ssh \($0)" } ?? "this Mac"
+                let account = host.configDir.map { ", account \($0)" } ?? ""
+                print("added \(name) (\(via)\(account), claude \(host.claude ?? "-"), roster via \(reader)\(home)); `ccc hosts check \(name)` to prove it")
                 for note in added.notes { stderr("ccc: \(note)") }
                 return 0
             }
@@ -1563,8 +1608,13 @@ enum CLI {
                         if !unread.isEmpty {
                             said = ((said.map { $0 + "; " }) ?? "") + "\(unread.count) row\(unread.count == 1 ? "" : "s") this build cannot read (\(unread[0]))"
                         }
-                        var check = Check(host: host.name, ok: true, ms: ms, reader: reader,
-                                          sessions: rows.count, models: rows.count { $0.model != nil },
+                        // The poller's own refusal: rows from another home
+                        // are not this host's roster, however well they read.
+                        let stray = cli.strayAccount(in: rows)
+                        if let stray { said = ((said.map { $0 + "; " }) ?? "") + stray }
+                        var check = Check(host: host.name, ok: stray == nil, ms: ms, reader: reader,
+                                          sessions: stray == nil ? rows.count : nil,
+                                          models: stray == nil ? rows.count { $0.model != nil } : nil,
                                           home: home, error: said)
                         // The roster worked, so the hop is warm: one more
                         // round trip says which build answered it.

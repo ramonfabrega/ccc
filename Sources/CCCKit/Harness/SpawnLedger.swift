@@ -34,6 +34,15 @@ import Foundation
 ///   harness cut it ccc never sees what it made, and `worktree` — the
 ///   word the caller passed — is all there is.
 ///
+/// - `account` is the Claude home the child was started in, when that is
+///   not `~/.claude` (`ClaudeHome`, 2026-12-15): `~/.claude-faro`, as the
+///   host entry or the environment spelled it. `null` is the default
+///   home, which is every line before that date. Added so that a reader
+///   that keeps to one account — lore does not read the second home —
+///   **skips every line where it is set**: the child's transcript is under
+///   a home that reader never opens. A ccc standing in the second home
+///   writes to that home's own ledger (`defaultPath`) and sets it too.
+///
 /// Remote spawns are written **here**, on the Mac that ran `ccc`, with the
 /// far host in `host`: the far side ran a bare `claude --bg` and its ccc
 /// was never asked.
@@ -56,12 +65,11 @@ public struct SpawnLedger: Sendable {
     }
 
     /// `~/Library/Application Support/ccc/spawns.jsonl`, beside the roster
-    /// overlay and the host list, or `CCC_SPAWN_LEDGER`.
+    /// overlay and the host list, or `CCC_SPAWN_LEDGER`. A ccc standing in
+    /// another home keeps its own, under `ccc/homes/<home>/`.
     public static var defaultPath: String {
         if let override = ProcessInfo.processInfo.environment["CCC_SPAWN_LEDGER"], !override.isEmpty { return override }
-        return FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appending(path: "ccc/spawns.jsonl").path
+        return ClaudeHome.support("spawns.jsonl")
     }
 
     /// The line's shape version. Bumped when a field changes meaning,
@@ -165,16 +173,20 @@ public struct SpawnLedger: Sendable {
         public var replaced: String?
         public var draft: Bool
         public var parent: Caller?
+        /// The Claude home the child was started in, when it is not
+        /// `~/.claude`.
+        public var account: String?
 
         enum CodingKeys: String, CodingKey {
             case v, ts, kind, via, host, child, name, model, effort, agent, cwd, worktree, branch, base, from,
-                 replaced, draft, parent
+                 replaced, draft, parent, account
         }
 
         public init(v: Int = SpawnLedger.version, ts: String, kind: Kind, via: Surface, host: String, child: String,
                     name: String? = nil, model: String? = nil, effort: String? = nil, agent: String? = nil,
                     cwd: String? = nil, worktree: String? = nil, branch: String? = nil, base: String? = nil,
-                    from: String? = nil, replaced: String? = nil, draft: Bool = false, parent: Caller? = nil) {
+                    from: String? = nil, replaced: String? = nil, draft: Bool = false, parent: Caller? = nil,
+                    account: String? = nil) {
             self.v = v
             self.ts = ts
             self.kind = kind.rawValue
@@ -193,6 +205,7 @@ public struct SpawnLedger: Sendable {
             self.replaced = replaced
             self.draft = draft
             self.parent = parent
+            self.account = account
         }
 
         /// The line for a spawn that just succeeded. `asked` is the
@@ -200,7 +213,7 @@ public struct SpawnLedger: Sendable {
         /// the two differ exactly when ccc cut the worktree, which moves
         /// the cwd and takes `--worktree` off the harness's argv.
         public static func of(asked: SpawnRequest, result: SpawnResult, via: Surface, caller: Caller?,
-                              replaced: String? = nil, now: Date = Date()) -> Entry {
+                              replaced: String? = nil, account: String? = nil, now: Date = Date()) -> Entry {
             func word(_ text: String?) -> String? { text.flatMap { $0.isEmpty ? nil : $0 } }
             return Entry(ts: ISO8601DateFormatter().string(from: now),
                          kind: asked.isFork ? .fork : .spawn, via: via,
@@ -209,7 +222,7 @@ public struct SpawnLedger: Sendable {
                          agent: word(asked.agent), cwd: result.cwd, worktree: asked.worktree,
                          branch: result.worktree?.branch, base: result.worktree?.base,
                          from: asked.isFork ? asked.from : nil, replaced: word(replaced),
-                         draft: result.draft, parent: caller)
+                         draft: result.draft, parent: caller, account: word(account))
         }
 
         /// Lenient, like every file ccc re-reads: only the child is
@@ -235,6 +248,7 @@ public struct SpawnLedger: Sendable {
             replaced = try? c.decodeIfPresent(String.self, forKey: .replaced)
             draft = (try? c.decodeIfPresent(Bool.self, forKey: .draft)) ?? false
             parent = try? c.decodeIfPresent(Caller.self, forKey: .parent)
+            account = try? c.decodeIfPresent(String.self, forKey: .account)
         }
 
         /// Every key on every line, `null` where ccc had nothing to say —
@@ -259,6 +273,7 @@ public struct SpawnLedger: Sendable {
             try c.encode(replaced, forKey: .replaced)
             try c.encode(draft, forKey: .draft)
             try c.encode(parent, forKey: .parent)
+            try c.encode(account, forKey: .account)
         }
 
         /// One row of `ccc spawns`.
@@ -272,6 +287,7 @@ public struct SpawnLedger: Sendable {
             if kind != Kind.spawn.rawValue { words.append(kind) }
             if let replaced { words.append("replaced \(replaced)") }
             if draft { words.append("draft") }
+            if let account { words.append("account \(account)") }
             return words.joined(separator: "  ")
         }
     }

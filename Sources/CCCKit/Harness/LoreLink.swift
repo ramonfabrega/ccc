@@ -135,9 +135,9 @@ extension ClaudeCLI {
     /// server. Remote: the far side's `ccc lore`, which knows its own.
     public func loreURL(id: String) async throws -> URL {
         guard host.isLocal else {
-            guard let ccc = host.ccc, let destination = host.ssh else { throw LoreLink.LookupError.noRemoteCCC(host.name) }
+            guard let ccc = host.ccc, let hop = hop(tty: false) else { throw LoreLink.LookupError.noRemoteCCC(host.name) }
             try prepareControlDirectory()
-            let out = try await run(sshPrefix(tty: false, destination: destination) + [ccc, "lore", id, "--print", "--json"],
+            let out = try await run(hop + [ccc, "lore", id, "--print", "--json"],
                                     program: "ccc")
             guard let answer = try? JSONDecoder().decode(LoreLink.Answer.self, from: out),
                   let url = URL(string: answer.url) else {

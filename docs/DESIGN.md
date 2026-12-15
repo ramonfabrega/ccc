@@ -597,6 +597,59 @@ the open question, and `ccc stats`' `window` line (time with no pane
 against time attached) is the rate it waits on. **Attach on select** — an
 attach resizes a session someone else may be watching.
 
+## 12. An account is a home, and another home is a host (2026-12-15)
+
+Asked for by Ramon through lore: ccc owns the subscriptions. Two Claude
+homes are logged in on studio at once — `~/.claude` and
+`~/.claude-faro` (`CLAUDE_CONFIG_DIR`) — and the harness runs **one
+daemon per home**, each with its own roster, jobs and transcripts
+(`docs/EVIDENCE.md` "two homes"). Until this section ccc could reach
+only the first, and stripped the variable from every child it started.
+
+- **Where you stand is `local`.** A ccc process takes its home from its
+  own environment, once. The roster it polls, the job files it joins and
+  the sessions it spawns and attaches are that home's, so a `ccc` typed
+  inside a second-home session is a client of the second home — as
+  `claude` typed there already is. The scrub keeps one variable.
+- **Another home is a host.** `Host.configDir`, and its prefix is the
+  home exported in front of the same words (`ClaudeCLI.hop`): behind
+  `ssh` on another Mac, behind `/bin/sh -c '…; eval "$*"'` on this one —
+  what sshd does with a command line, minus the network. Its rows,
+  marks, worktrees and merges come back from **a ccc standing in that
+  home**, exactly as from a remote Mac. This process never opens a file
+  under another home.
+- **ccc's own files split on the same line.** The default home keeps
+  `Application Support/ccc`; any other gets `ccc/homes/<home>/` — its
+  own socket, marks, host list and spawn ledger.
+- **A row says which home it came from** (`SessionRow.account`), and a
+  host with a home is believed only when its rows agree. A ccc from
+  before this section answers from the app's socket whatever home it is
+  started in — the default home's roster under the other's name — and
+  that is a failed poll with the reason, never a drawn row.
+- **The ledger line names its account** (`account`, `null` for the
+  default home), so a reader that keeps to one account skips the rest.
+- **`ccc accounts`** is who each home is logged in as, read from the
+  harness's own config file by the ccc standing there. No token, no
+  endpoint.
+
+Rejected: **swapping one login into `~/.claude`** and parking the rest —
+the parked one's token expires and its numbers go stale; both homes are
+live at once and cost nothing to keep so. **Threading a home through
+this process** (a jobs directory, a transcript root and a mark file per
+poller) — faster by one process a tick, and it has the default home's
+ccc reading the other's files, which is the line the two accounts are
+kept apart by. **A third component in the address** (`host:account:id`)
+— a second home is already somewhere else, which is what a host is.
+
+Not yet: **what an account has left** (reading a token is a decision of
+its own); **a field in the Add Host sheet** (`hosts.json` is the twin
+until then); **`ccc clear` on a second home's row** (the arm is kept by
+the ccc standing there, and no app serves that home to fire it);
+**pane verbs typed from a second-home shell** (the window listens on
+the default home's socket). **Unproved live**: a spawn into and an
+attach to the second home — both are the roster's hop with other words
+after it, and neither has been run against the work account.
+
 ## 5. Negations held (claims the plan assumes; go in holding the opposite)
 
 - "The daemon's surface is stable." It is `proto: 1`, undocumented past

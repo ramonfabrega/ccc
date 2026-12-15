@@ -102,7 +102,7 @@ import Testing
         #expect(text.contains("\"cwd\":\"/Users/x/code/app\""), "a path is written as a path, not as \\/")
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let keys = ["v", "ts", "kind", "via", "host", "child", "name", "model", "effort", "agent", "cwd",
-                    "worktree", "branch", "base", "from", "replaced", "draft", "parent"]
+                    "worktree", "branch", "base", "from", "replaced", "draft", "parent", "account"]
         #expect(Set(object.keys) == Set(keys))
         #expect(object["v"] as? Int == SpawnLedger.version)
         #expect(object["draft"] as? Bool == true)

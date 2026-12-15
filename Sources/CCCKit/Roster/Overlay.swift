@@ -213,9 +213,7 @@ public struct RosterOverlay: Codable, Sendable, Equatable {
 
     public static var defaultPath: String {
         if let override = ProcessInfo.processInfo.environment["CCC_ROSTER_OVERLAY"], !override.isEmpty { return override }
-        return FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appending(path: "ccc/roster.json").path
+        return ClaudeHome.support("roster.json")
     }
 
     /// What a load produced. A broken file is an empty overlay with the
@@ -409,8 +407,8 @@ extension ClaudeCLI {
     /// roster rows. Needs `ccc` there — a host read through the harness
     /// fallback has nowhere to keep a mark.
     public func markArgv(_ change: MarkChange, id: String) -> [String]? {
-        guard let ccc = host.ccc, let destination = host.ssh else { return nil }
-        return sshPrefix(tty: false, destination: destination) + [ccc, change.rawValue, id]
+        guard let ccc = host.ccc, let hop = hop(tty: false) else { return nil }
+        return hop + [ccc, change.rawValue, id]
     }
 
     /// Apply a mark on this host and say what happened, in the words the

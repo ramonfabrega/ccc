@@ -405,7 +405,7 @@ final class PaneController {
         if toType {
             await Self.waitUntilDrawn(incoming)
         } else {
-            let local = hosts.hosts.first { $0.name == ref.host }?.isLocal ?? false
+            let local = hosts.hosts.first { $0.name == ref.host }?.isThisMac ?? false
             await Self.waitUntilDrawn(incoming, grain: Self.swapGrain,
                                       needed: local ? Self.swapReads : Self.swapReadsRemote)
         }
@@ -465,7 +465,7 @@ final class PaneController {
         if let held = SpawnGuard.nameHolder(for: request, on: hostName, cwd: landing, rows: poller.state.rows) {
             throw SpawnError(description: held.said)
         }
-        if hosts.hosts.first(where: { $0.name == hostName })?.isLocal == true {
+        if hosts.hosts.first(where: { $0.name == hostName })?.isThisMac == true {
             let probe = request.cwd ?? FileManager.default.currentDirectoryPath
             if let refusal = SpawnGuard.spaceRefusal(SpawnGuard.space(at: probe), floorGB: SpawnGuard.floorGB()) {
                 throw SpawnError(description: refusal)

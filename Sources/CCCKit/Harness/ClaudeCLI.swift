@@ -45,7 +45,7 @@ public struct ClaudeCLI: Sendable {
     public static func of(_ host: Host,
                           environment: [String: String] = ProcessInfo.processInfo.environment) -> ClaudeCLI? {
         guard host.validate() == nil else { return nil }
-        guard let ssh = host.ssh, !ssh.isEmpty else {
+        guard !host.isLocal else {
             guard var local = locate(environment: environment) else { return nil }
             local.host = host
             return local
@@ -55,6 +55,47 @@ public struct ClaudeCLI: Sendable {
     }
 
     // MARK: the one prefix
+
+    /// **The hop**: what stands in front of a command so that it runs on
+    /// this host, in this host's home. `nil` for `local`, where this
+    /// process runs the words itself. Three shapes, one rule — the words
+    /// after the prefix are joined with spaces and read by a shell over
+    /// there, so a leading `~` and every quote mean the same thing on all
+    /// three:
+    ///
+    /// - another Mac: `ssh [-t] <dest>`;
+    /// - another Mac, another home: the same, then the home exported;
+    /// - another home on this Mac: `/bin/sh -c '<home exported>; eval "$*"'`,
+    ///   which is what sshd does with a command line, minus the network.
+    ///
+    /// The home is assigned and then exported, in two statements: a bare
+    /// assignment is the one place every POSIX shell expands `~` after `=`
+    /// (`export X=~/y` does not, in dash), and an assignment *prefix* would
+    /// reach only the first command of `cd … && claude …`.
+    public func hop(tty: Bool) -> [String]? {
+        let variable = ClaudeHome.variable
+        if let destination = host.ssh {
+            guard let home = host.configDir else { return sshPrefix(tty: tty, destination: destination) }
+            return sshPrefix(tty: tty, destination: destination) + ["\(variable)=\(home)", ";", "export", variable, ";"]
+        }
+        guard let home = host.configDir else { return nil }
+        return [Self.shell, "-c", "\(variable)=\(home); export \(variable); eval \"$*\"", "ccc"]
+    }
+
+    /// The shell a second home on this Mac is reached through. `sh`, not
+    /// the user's login shell: nothing here wants an rc file, and every
+    /// path in the words is absolute or `~`-led.
+    static let shell = "/bin/sh"
+
+    /// The environment of a child this process starts. `local` keeps the
+    /// home ccc stands in and loses every other `CLAUDE*` marker; a hop is
+    /// told its home in its own words, so nothing of ours rides along —
+    /// which over ssh is true anyway and through a local shell has to be
+    /// made true.
+    var childEnvironment: [String: String] {
+        let environment = ProcessInfo.processInfo.environment
+        return host.isLocal ? ClaudeHome.childEnvironment(environment) : ClaudeHome.foreignEnvironment(environment)
+    }
 
     /// Absolute, for the same reason `locate` has fallbacks: a GUI app
     /// launched by LaunchServices cannot count on PATH, and the PTY execs
@@ -86,7 +127,7 @@ public struct ClaudeCLI: Sendable {
     public var sshControlPath: String { "\(Self.sshControlDirectory)/\(host.name).sock" }
 
     public func prepareControlDirectory() throws {
-        guard !host.isLocal else { return }
+        guard host.ssh != nil else { return }
         try FileManager.default.createDirectory(atPath: Self.sshControlDirectory,
                                                 withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
@@ -99,7 +140,7 @@ public struct ClaudeCLI: Sendable {
     /// to evict — a local host, or no socket.
     @discardableResult
     public func evictControlMaster() -> Bool {
-        guard !host.isLocal else { return false }
+        guard host.ssh != nil else { return false }
         return unlink(sshControlPath) == 0
     }
 
@@ -112,8 +153,8 @@ public struct ClaudeCLI: Sendable {
     /// must not have one, or `claude agents --json` would negotiate a
     /// terminal and its output would stop being a clean pipe.
     public func argv(_ arguments: [String], tty: Bool) -> [String] {
-        guard let destination = host.ssh else { return [executable] + arguments }
-        return sshPrefix(tty: tty, destination: destination) + [executable] + arguments
+        guard let hop = hop(tty: tty) else { return [executable] + arguments }
+        return hop + [executable] + arguments
     }
 
     func sshPrefix(tty: Bool, destination: String) -> [String] {
@@ -161,8 +202,8 @@ public struct ClaudeCLI: Sendable {
     public func rosterArgv() -> [String] {
         guard rosterSource == .ccc, let ccc = host.ccc else { return agentsArgv() }
         let words = [ccc, "list", "--json", "--host", Host.localName]
-        guard let destination = host.ssh else { return words }
-        return sshPrefix(tty: false, destination: destination) + words
+        guard let hop = hop(tty: false) else { return words }
+        return hop + words
     }
 
     /// The far side's home directory, by asking its login shell to expand
@@ -398,13 +439,13 @@ public struct ClaudeCLI: Sendable {
     /// the passthrough it has always been, and the tree is left as before.
     private func remoteRm(id: String) async throws -> RmResult {
         try prepareControlDirectory()
-        guard let ccc = host.ccc, let destination = host.ssh else {
+        guard let ccc = host.ccc, let hop = hop(tty: false) else {
             let result = try await run(rmArgv(id: id), accepting: [0, 1], program: "claude")
             let said = (String(decoding: result.stdout, as: UTF8.self) + result.stderr)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return RmResult(removed: result.status == 0, said: said)
         }
-        let argv = sshPrefix(tty: false, destination: destination) + [ccc, "rm", id, "--json"]
+        let argv = hop + [ccc, "rm", id, "--json"]
         let result = try await run(argv, accepting: [0, 1], program: "ccc")
         let text = String(decoding: result.stdout, as: UTF8.self)
         // The far side's own answer, when it is a ccc new enough to speak
@@ -494,9 +535,9 @@ public struct ClaudeCLI: Sendable {
     /// than the first build that can say".
     public func cccVersion() async throws -> BuildInfo? {
         guard let ccc = host.ccc else { return nil }
-        guard let destination = host.ssh else { return BuildInfo.current }
+        guard let hop = hop(tty: false) else { return BuildInfo.current }
         try prepareControlDirectory()
-        let out = try await run(sshPrefix(tty: false, destination: destination) + [ccc, "version", "--json"], program: "ccc")
+        let out = try await run(hop + [ccc, "version", "--json"], program: "ccc")
         do {
             return try BuildInfo.decode(out, naming: cccName)
         } catch {
@@ -516,7 +557,10 @@ public struct ClaudeCLI: Sendable {
         // Nonblocking since item 4: the pipes drain as bytes arrive and the
         // exit is awaited, so a 5 s `ConnectTimeout` against a sleeping Mac
         // suspends this task instead of parking a pool thread.
-        let output = try await Subprocess.run(argv, cwd: cwd, environment: environment)
+        // A second home on this Mac is a child of this process, and would
+        // inherit its markers and its home; over ssh nothing does.
+        let inherited = host.isThisMac && !host.isLocal ? childEnvironment : nil
+        let output = try await Subprocess.run(argv, cwd: cwd, environment: environment ?? inherited)
         let text = String(decoding: output.stderr, as: UTF8.self)
         guard accepted.contains(output.status) else {
             throw RunError(status: output.status, stderr: text, host: host.name, program: program)

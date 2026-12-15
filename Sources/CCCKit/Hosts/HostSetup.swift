@@ -60,18 +60,32 @@ public enum HostSetup {
     /// the three is how experiment 3's "no claude on PATH" bites.
     public static func add(
         name: String, ssh: String? = nil, claude: String? = nil,
-        ccc: String? = nil, wantCCC: Bool = true,
+        ccc: String? = nil, wantCCC: Bool = true, configDir: String? = nil,
         into path: String = HostConfig.defaultPath
     ) async -> Result<Added, Failure> {
+        // A home with no `--ssh` is a second home on this Mac: nothing to
+        // reach, and the probe answers from this filesystem. With `--ssh`
+        // it is a second home over there.
+        let here = configDir != nil && ssh == nil
         let destination = ssh ?? name
         var notes: [String] = []
         var probed: ClaudeCLI.Probe?
         var probeError: String?
         do {
-            probed = try await ClaudeCLI(executable: "claude", host: Host(name: name, ssh: destination)).probe()
+            probed = try await ClaudeCLI(executable: "claude", host: Host(name: name, ssh: here ? nil : destination)).probe()
         } catch {
             probeError = "\(error)"
             notes.append("could not reach \(destination) to look for claude and ccc (\(error))")
+        }
+        if here, let configDir {
+            let home = ClaudeHome(path: configDir)
+            var isDirectory: ObjCBool = false
+            if !FileManager.default.fileExists(atPath: home.path, isDirectory: &isDirectory) || !isDirectory.boolValue {
+                return .failure(.invalid("no directory at \(configDir); a home exists once `\(ClaudeHome.variable)=\(configDir) claude` has logged in"))
+            }
+            if home == ClaudeHome.current {
+                return .failure(.invalid("\(configDir) is the home this ccc stands in, which is `local` already"))
+            }
         }
 
         guard let resolvedClaude = claude ?? probed?.claude else {
@@ -87,7 +101,8 @@ public enum HostSetup {
                          + "roster via claude agents, no model column; install ccc there and re-add")
         }
 
-        let host = Host(name: name, ssh: destination, claude: resolvedClaude, ccc: remoteCCC, home: probed?.home)
+        let host = Host(name: name, ssh: here ? nil : destination, claude: resolvedClaude, ccc: remoteCCC, home: probed?.home,
+                        configDir: configDir)
         if let problem = host.validate() { return .failure(.invalid(problem)) }
 
         var loaded = HostConfig.load(path: path)

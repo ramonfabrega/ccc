@@ -321,7 +321,7 @@ extension ClaudeCLI {
                       job: @Sendable (String) -> JobInfo? = { JobProbe().info(forJob: $0) }) async throws -> ClearOutcome {
         let cancel = action == .cancel
         guard host.isLocal else {
-            guard let ccc = host.ccc, let destination = host.ssh else { throw ClearError.noRemoteCCC(host.name) }
+            guard let ccc = host.ccc, let hop = hop(tty: false) else { throw ClearError.noRemoteCCC(host.name) }
             var words = [ccc, "clear", id]
             if let flag = action.flag { words.append(flag) }
             if let then { words += ["--then", Self.remoteWord(then)] }
@@ -329,7 +329,7 @@ extension ClaudeCLI {
             // (armed or not is the whole question), so it asks for JSON.
             if action == .status { words.append("--json") }
             try prepareControlDirectory()
-            let out = try await run(sshPrefix(tty: false, destination: destination) + words, program: "ccc")
+            let out = try await run(hop + words, program: "ccc")
             if action == .status, let answer = try? JSONDecoder().decode(ClearOutcome.self, from: out) {
                 return answer
             }

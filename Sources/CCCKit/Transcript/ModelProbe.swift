@@ -64,10 +64,7 @@ public enum WellPath {
     }
 
     public static var defaultClaudeHome: URL {
-        if let override = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"], !override.isEmpty {
-            return URL(filePath: override)
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude")
+        ClaudeHome.current.directory
     }
 }
 

@@ -45,12 +45,16 @@ ccc --schema [verb]                 # the same list as JSON — the manifest an 
 
 # the fleet
 ccc hosts [list | check [<name>]]   # the Macs ccc can reach; check runs the real poll on each
-ccc hosts add <n> [--ssh <d>] [--claude <p>] [--ccc <p>|--no-ccc] | remove <n>
+ccc hosts add <n> [--ssh <d>] [--config-dir <home>] [--claude <p>] [--ccc <p>|--no-ccc] | remove <n>
                                     # a remote host's roster comes from ITS ccc (--ccc <path>), so the
                                     # model column is joined where the transcripts are; --no-ccc opts out
 ccc hosts discover [--json]         # Macs on the tailnet, this one included; add probes over ssh
 ccc hosts reconnect [<name>]        # drop the ssh master(s) and poll again — the wake-up gesture
 ccc hosts mute|unmute <name>        # no banners for that host's sessions (rows and counts stay)
+ccc hosts add work --config-dir ~/.claude-work
+                                    # an account: a second Claude home (CLAUDE_CONFIG_DIR) is a host, here
+                                    # or behind --ssh; its rows are `work:<id>` and never mix with local's
+ccc accounts [--host <n>] [--json]  # who each home is logged in as: home, email, organization, plan
 
 # the roster
 ccc list [--host <n>] [--archived] [--group none|host|repo|state] [--sort activity|name|started|folder] [--fresh] [--json]

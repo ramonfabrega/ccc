@@ -20,7 +20,7 @@ public enum DraftProbe {
     public static let needsPhrase = "send a prompt to start"
 
     public static var defaultJobsDirectory: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/jobs")
+        ClaudeHome.current.jobsDirectory
     }
 
     /// Does the row's state even allow a draft? Cheap; the file is only

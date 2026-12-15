@@ -1395,8 +1395,8 @@ extension ClaudeCLI {
     /// `ccc merge <id> --<strategy>` on a remote host: the merge runs where
     /// the repository is, by the far side's own ccc. Needs `ccc` there.
     public func mergeArgv(_ strategy: MergeStrategy, id: String) -> [String]? {
-        guard let ccc = host.ccc, let destination = host.ssh else { return nil }
-        return sshPrefix(tty: false, destination: destination) + [ccc, "merge", id, strategy.flag]
+        guard let ccc = host.ccc, let hop = hop(tty: false) else { return nil }
+        return hop + [ccc, "merge", id, strategy.flag]
     }
 
     /// Land a session's worktree branch on the repository's default
@@ -1432,11 +1432,11 @@ extension ClaudeCLI {
     /// `ccc base <id> [<branch> | --clear]` on a remote host: the far
     /// side's own ccc, where the repository is.
     public func baseArgv(id: String, set: String?, clear: Bool) -> [String]? {
-        guard let ccc = host.ccc, let destination = host.ssh else { return nil }
+        guard let ccc = host.ccc, let hop = hop(tty: false) else { return nil }
         var words = [ccc, "base", id, "--json"]
         if let set { words.append(set) }
         if clear { words.append("--clear") }
-        return sshPrefix(tty: false, destination: destination) + words
+        return hop + words
     }
 
     /// Read, record or forget the base of a session's worktree branch
@@ -1483,8 +1483,8 @@ extension ClaudeCLI {
     /// `ccc push <id> [--base]` on a remote host: the far side's own ccc,
     /// where the repository and its credentials are.
     public func pushArgv(_ target: PushTarget, id: String) -> [String]? {
-        guard let ccc = host.ccc, let destination = host.ssh else { return nil }
-        return sshPrefix(tty: false, destination: destination) + [ccc, "push", id] + (target.flag.map { [$0] } ?? [])
+        guard let ccc = host.ccc, let hop = hop(tty: false) else { return nil }
+        return hop + [ccc, "push", id] + (target.flag.map { [$0] } ?? [])
     }
 
     /// Push a session's worktree branch, or its repository's default
@@ -1511,8 +1511,8 @@ extension ClaudeCLI {
     /// where the worktree is. `--json`, because the answer has a shape —
     /// the offered prompt on a conflict — that a sentence cannot carry.
     public func updateArgv(id: String, keepConflicts: Bool = false) -> [String]? {
-        guard let ccc = host.ccc, let destination = host.ssh else { return nil }
-        return sshPrefix(tty: false, destination: destination) + [ccc, "update", id, "--json"]
+        guard let ccc = host.ccc, let hop = hop(tty: false) else { return nil }
+        return hop + [ccc, "update", id, "--json"]
             + (keepConflicts ? ["--keep-conflicts"] : [])
     }
 
@@ -1561,8 +1561,8 @@ extension ClaudeCLI {
     /// `ccc fetch|pull <id>` on a remote host: the far side's own ccc,
     /// where the repository and its credentials are.
     public func remoteVerbArgv(_ verb: String, id: String) -> [String]? {
-        guard let ccc = host.ccc, let destination = host.ssh else { return nil }
-        return sshPrefix(tty: false, destination: destination) + [ccc, verb, id]
+        guard let ccc = host.ccc, let hop = hop(tty: false) else { return nil }
+        return hop + [ccc, verb, id]
     }
 
     private func remoteVerb(_ verb: String, id: String) async throws -> MergeOutcome {

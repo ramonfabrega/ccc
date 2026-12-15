@@ -44,10 +44,8 @@ public final class AttachSession {
         self.host = host
         // A child session must never look like one of ours to the daemon
         // (experiment 1): strip the CLAUDE* markers this process may carry.
-        var scrubbed: [String: String] = [:]
-        for key in ProcessInfo.processInfo.environment.keys where key.hasPrefix("CLAUDE") {
-            scrubbed[key] = ""
-        }
+        // The home stays: it is which account's daemon the child talks to.
+        let scrubbed = ClaudeHome.scrubbedMarkers(ProcessInfo.processInfo.environment)
         pty = try PTY(argv: argv, cwd: options.cwd, extraEnvironment: scrubbed,
                       size: .init(cols: options.cols, rows: options.rows))
         host.resize(cols: options.cols, rows: options.rows)

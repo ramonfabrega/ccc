@@ -273,14 +273,21 @@ extension ClaudeCLI {
     /// a bare `~/code` stays bare so that shell expands it (the same rule
     /// as every other remote path here).
     public func spawnArgv(_ request: SpawnRequest) -> [String] {
-        guard let destination = host.ssh else { return [executable] + request.claudeArguments }
+        guard let hop = hop(tty: false) else { return [executable] + request.claudeArguments }
         var words: [String] = []
         if let cwd = request.cwd, !cwd.isEmpty {
             words += ["cd", Self.remoteWord(cwd), "&&"]
         }
         words.append(executable)
         words += request.claudeArguments.map(Self.remoteWord)
-        return sshPrefix(tty: false, destination: destination) + words
+        return hop + words
+    }
+
+    /// The account a session started through this CLI belongs to, as the
+    /// ledger records it: the host's configured home, or — for `local` —
+    /// the home this process stands in when that is not `~/.claude`.
+    public var account: String? {
+        host.isLocal ? ClaudeHome.current.label : host.configDir
     }
 
     /// The directory the *local* child runs in — `nil` remotely, where the
@@ -316,6 +323,12 @@ extension ClaudeCLI {
         try prepareControlDirectory()
         let asked = request
         var request = request
+        // A second home on this Mac starts behind a shell that inherits
+        // this process's directory. Name it, so the `cd` is in the words
+        // and the answer carries the folder the session really runs in.
+        if host.isThisMac, !host.isLocal, (request.cwd ?? "").isEmpty {
+            request.cwd = FileManager.default.currentDirectoryPath
+        }
         let made = try prepareWorktree(&request)
         if let cwd = spawnCwd(request) {
             var isDirectory: ObjCBool = false
@@ -323,8 +336,7 @@ extension ClaudeCLI {
                 throw SpawnError(description: "no such directory '\(cwd)'")
             }
         }
-        var environment = ProcessInfo.processInfo.environment
-        for key in environment.keys where key.hasPrefix("CLAUDE") { environment.removeValue(forKey: key) }
+        let environment = childEnvironment
         let result = try await run(spawnArgv(request), accepting: [0], program: "claude",
                                    cwd: spawnCwd(request), environment: environment)
         let said = Self.stripANSI(String(decoding: result.stdout, as: UTF8.self) + result.stderr)
@@ -338,7 +350,8 @@ extension ClaudeCLI {
                                  from: request.isFork ? request.from : nil, worktree: made)
         if let ledger {
             do {
-                try ledger.append(.of(asked: asked, result: answer, via: via, caller: caller, replaced: replaced))
+                try ledger.append(.of(asked: asked, result: answer, via: via, caller: caller, replaced: replaced,
+                                      account: account))
             } catch {
                 answer.unledgered = "\(error)"
             }
@@ -359,6 +372,9 @@ extension ClaudeCLI {
         guard request.worktree != nil || request.base != nil else { return nil }
         guard host.isLocal else {
             if request.base != nil {
+                if host.isThisMac, let home = host.configDir {
+                    throw SpawnError(description: "--base cuts the worktree from the home that owns the session, and \(host.name) is another home; run `\(ClaudeHome.variable)=\(home) ccc spawn …`, or pass --cwd to a worktree that exists")
+                }
                 throw SpawnError(description: "--base cuts the worktree here and \(host.name) is remote; run `ccc spawn` on \(host.name), or pass --cwd to a worktree that exists there")
             }
             return nil
