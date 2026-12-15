@@ -6980,3 +6980,33 @@ starts without them (`ClaudeHome.foreignEnvironment`), as it always
 has over ssh. After: `faro  last 328 ms  rows 11`, no failure.
 
 **Still unproved**: the ssh form, from a Mac that can ssh.
+
+## Cut as v0.1.51 (2026-12-15)
+
+Homes, cut on Ramon's word — *"you can deploy/release as needed yes so i
+can pull on air"*. Build 300, tag on `22e72cd`, 5644119 bytes; `ota
+verify --feed ccc` → `ok: … version 300 length 5644119`, the GitHub
+Release carries the same zip, and studio runs it (`ccc 0.1.51 (300)`).
+Nothing was attached when the app restarted.
+
+On the released bytes, with the app serving the roster:
+
+```
+ccc hosts add faro --config-dir ~/.claude-faro
+  → added faro (this Mac, account ~/.claude-faro, …, roster via ccc /opt/homebrew/bin/ccc)
+ccc hosts check   → local ok 218 ms claude 27 sessions
+                    faro  ok 571 ms ccc 10 sessions, 10 with a model  ccc 0.1.51 (300)
+ccc list --json   → (local, null) 27 · (faro, ~/.claude-faro) 10, every faro row with a model
+ccc stats         → local last 187 ms · faro last 261 ms, 21 s after launch
+ccc accounts      → local ~/.claude claude_max · faro ~/.claude-faro Faro Finance claude_team
+```
+
+The far side is now the installed ccc, which is the build the guard
+refused an hour earlier as 0.1.50. `faro` stays in studio's
+`hosts.json`; `ccc hosts mute faro` keeps its rows and drops its
+banners, `ccc hosts remove faro` takes it out.
+
+**Air's to report** (studio green is the control): after the pull,
+`ccc hosts add studio-faro --ssh studio --config-dir ~/.claude-faro`
+and `ccc hosts check studio-faro` must read `ok … ccc N sessions` — the
+ssh form of the hop, which no job on studio can run.
