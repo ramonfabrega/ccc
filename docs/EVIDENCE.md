@@ -7053,3 +7053,21 @@ studio-faro  ok     273 ms  ccc 10 sessions, 10 with a model  ccc 0.1.51 (300)
 
 Ten sessions, every one with a model, joined by studio's ccc standing
 in the second home and carried over ssh.
+
+## Cut as v0.1.52 (2026-12-15)
+
+The missing-home fix, cut on Ramon's *"up to you"* so the released
+build no longer needs the tilde quoted. Build 304, tag on `ca5ebee`,
+5648820 bytes; `ota verify --feed ccc` → `ok: … version 304 length
+5648820`, the GitHub Release carries the same zip, and studio runs it
+(`ccc 0.1.52 (304)`). Nothing was attached when the app restarted.
+
+```
+ccc hosts check → local ok 127 ms claude 27 sessions
+                  faro  ok 152 ms ccc 10 sessions, 10 with a model  ccc 0.1.52 (304)
+ccc list --json → (local, null) 27 · (faro, ~/.claude-faro) 10
+```
+
+**Air's to report**: after the pull, the *unquoted* form —
+`ccc hosts add studio-faro --ssh studio --config-dir ~/.claude-faro` —
+must say it saved `~/.claude-faro` and read `ccc 10 sessions`.
