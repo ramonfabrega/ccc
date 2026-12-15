@@ -276,6 +276,17 @@ public struct ClaudeCLI: Sendable {
         return probe
     }
 
+    /// Whether `path` is a directory on this host, by asking its shell —
+    /// `~` is the far side's to expand. `nil` when the question could not
+    /// be put (no ssh, or the hop failed).
+    public func directoryExists(_ path: String) async -> Bool? {
+        guard let destination = host.ssh else { return nil }
+        guard (try? prepareControlDirectory()) != nil,
+              let result = try? await run(sshPrefix(tty: false, destination: destination) + ["test", "-d", path],
+                                          accepting: [0, 1], program: "test") else { return nil }
+        return result.status == 0
+    }
+
     public func home() async throws -> String {
         guard let destination = host.ssh else {
             return FileManager.default.homeDirectoryForCurrentUser.path

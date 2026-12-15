@@ -124,6 +124,41 @@ import Testing
         #expect(said == "it's two words\n")
     }
 
+    /// Air's `ccc hosts add studio-faro --ssh studio --config-dir
+    /// ~/.claude-faro`: the shell expanded the `~`, studio was asked for a
+    /// home under `/Users/rf-air`, and the harness answered `[]`, exit 0.
+    @Test func aHomeThisShellExpandedGoesBackToTheFarSidesTilde() {
+        #expect(ClaudeHome.farSpelling("/Users/rf-air/.claude-faro", user: "/Users/rf-air") == "~/.claude-faro")
+        #expect(ClaudeHome.farSpelling("~/.claude-faro", user: "/Users/rf-air") == nil, "already the far side's to expand")
+        #expect(ClaudeHome.farSpelling("/opt/homes/work", user: "/Users/rf-air") == nil, "an absolute path elsewhere is meant")
+        #expect(ClaudeHome.farSpelling("/Users/rf-airborne/.claude", user: "/Users/rf-air") == nil)
+    }
+
+    @Test func addingAFarHomeSavesTheTildeAndSaysSo() async throws {
+        let path = FileManager.default.temporaryDirectory.appending(path: "ccc-hosts-\(UUID().uuidString).json").path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        // Unreachable on purpose: the spelling is decided before any hop.
+        let result = await HostSetup.add(name: "far-work", ssh: "ccc-test-invalid.invalid", claude: "~/.local/bin/claude",
+                                         configDir: "\(user)/.claude-work", into: path)
+        guard case .success(let added) = result else {
+            Issue.record("expected a save, got \(result)")
+            return
+        }
+        #expect(added.host.configDir == "~/.claude-work")
+        #expect(added.host.ssh == "ccc-test-invalid.invalid")
+        #expect(added.notes.contains { $0.contains("this shell expanded `~`") })
+    }
+
+    /// The harness answers `[]` for a home that is not there; ccc does not.
+    @Test func aHomeThatIsNotThereIsAReasonAndNotAnEmptyRoster() throws {
+        #expect(ClaudeHome.default.missing == nil, "the default home is the harness's to make")
+        #expect(ClaudeHome(path: "/Users/nobody-ccc/.claude-work").missing?.contains("no Claude home at /Users/nobody-ccc/.claude-work") == true)
+        let real = FileManager.default.temporaryDirectory.appending(path: "ccc-home-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: real) }
+        #expect(ClaudeHome(directory: real, isDefault: false).missing == nil)
+    }
+
     // MARK: rows say which home they came from
 
     private func row(_ id: String, account: String?) -> SessionRow {

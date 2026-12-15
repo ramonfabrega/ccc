@@ -123,6 +123,35 @@ public struct ClaudeHome: Sendable, Equatable {
         current.supportDirectory.appending(path: file).path
     }
 
+    /// Why this process cannot answer for the home it stands in: the
+    /// directory is not there. `nil` for the default home (the harness
+    /// makes that one) and for a home that exists.
+    ///
+    /// A home that does not exist is not an empty roster. The harness
+    /// answers `[]`, exit 0, for any path at all — measured 2026-12-15,
+    /// when air's shell expanded `--config-dir ~/.claude-faro` to air's own
+    /// `/Users/rf-air/.claude-faro`, studio was asked for a home under a
+    /// user it does not have, and `ccc hosts check` printed `ok … 0
+    /// sessions` (docs/EVIDENCE.md "the home that was air's").
+    public var missing: String? {
+        guard !isDefault else { return nil }
+        var isDirectory: ObjCBool = false
+        if FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue { return nil }
+        return "no Claude home at \(path) (\(Self.variable) names it): nothing has logged in there on this Mac"
+    }
+
+    /// `dir` as a host on another Mac should carry it. A shell expands an
+    /// unquoted `~` before ccc is handed the word, so `--config-dir
+    /// ~/.claude-work` arrives as *this* Mac's `/Users/me/.claude-work` —
+    /// a path the far side has only when the two usernames match. Put
+    /// back to `~/…`, it is the far shell's to expand, like every other
+    /// remote path here. `nil` when the path was not under this home.
+    public static func farSpelling(_ dir: String,
+                                   user: String = FileManager.default.homeDirectoryForCurrentUser.path) -> String? {
+        guard !user.isEmpty, user != "/", dir.hasPrefix(user + "/") else { return nil }
+        return "~" + dir.dropFirst(user.count)
+    }
+
     /// The environment a `claude` child runs in: every `CLAUDE*` marker
     /// gone — a child that inherits `CLAUDE_CODE_CHILD_SESSION` keeps no
     /// transcript (docs/HARNESS.md experiment 1) — **except the home**.

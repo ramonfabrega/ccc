@@ -69,6 +69,11 @@ public enum HostSetup {
         let here = configDir != nil && ssh == nil
         let destination = ssh ?? name
         var notes: [String] = []
+        var configDir = configDir
+        if !here, let typed = configDir, let far = ClaudeHome.farSpelling(typed) {
+            notes.append("this shell expanded `~` to \(typed), which is this Mac's; saved as \(far) for \(name) to expand (quote it to say so yourself)")
+            configDir = far
+        }
         var probed: ClaudeCLI.Probe?
         var probeError: String?
         do {
@@ -104,6 +109,13 @@ public enum HostSetup {
         let host = Host(name: name, ssh: here ? nil : destination, claude: resolvedClaude, ccc: remoteCCC, home: probed?.home,
                         configDir: configDir)
         if let problem = host.validate() { return .failure(.invalid(problem)) }
+        // The far side answered the probe, so it can say whether the home
+        // is there. Unreachable, the host is saved as asked and the first
+        // poll says it instead (`ClaudeHome.missing`, over there).
+        if !here, probed != nil, let configDir,
+           await ClaudeCLI(executable: resolvedClaude, host: host).directoryExists(configDir) == false {
+            return .failure(.invalid("no directory at \(configDir) on \(name); a home exists once `\(ClaudeHome.variable)=\(configDir) claude` has logged in there"))
+        }
 
         var loaded = HostConfig.load(path: path)
         loaded.config.hosts.removeAll { $0.name == name }

@@ -7010,3 +7010,39 @@ banners, `ccc hosts remove faro` takes it out.
 `ccc hosts add studio-faro --ssh studio --config-dir ~/.claude-faro`
 and `ccc hosts check studio-faro` must read `ok … ccc N sessions` — the
 ssh form of the hop, which no job on studio can run.
+
+## the home that was air's (2026-12-15)
+
+Air's report on v0.1.51, the one sentence "Cut as v0.1.51" asked for:
+
+```
+~ ❯ ccc hosts add studio-faro --ssh studio --config-dir ~/.claude-faro
+added studio-faro (ssh studio, account /Users/rf-air/.claude-faro, …, roster via ccc /opt/homebrew/bin/ccc, home /Users/rf-studio)
+studio-faro  ok     235 ms  ccc 0 sessions, 0 with a model  ccc 0.1.51 (300)
+```
+
+**The ssh form of the hop works** — 235 ms, studio's ccc answering as
+build 300 — **and the answer is wrong**: the home has ten sessions.
+Two faults, and the command was the one this file told air to type.
+
+- zsh expanded the unquoted `~` before ccc saw the word, so the host
+  was saved with air's own `/Users/rf-air/.claude-faro`. Studio has no
+  such user. Every other remote path here is kept `~`-led for exactly
+  this reason; this one arrived already expanded.
+- The harness answers `[]`, exit 0, for a home that does not exist, and
+  ccc passed it on as `ok … 0 sessions`. Reproduced on studio:
+  `CLAUDE_CONFIG_DIR=/Users/rf-air/.claude-faro ccc list --json --host
+  local` → `[]`, exit 0, and no directory made.
+
+Fixed three ways, since any one alone leaves a door: `hosts add` puts a
+path under this Mac's home back to `~/…` for a host on another Mac and
+says so (`ClaudeHome.farSpelling`); when the far side answered the
+probe it is asked `test -d` and a missing home is refused; and a ccc
+standing in a home that is not there fails its poll with the reason
+(`ClaudeHome.missing`) — the same reproduction now reads `ccc: local:
+no Claude home at /Users/rf-air/.claude-faro …`, exit 1, which crosses
+the hop as the far side's failure.
+
+**Unreleased** — 0.1.51 on air needs the `~` quoted:
+`ccc hosts add studio-faro --ssh studio --config-dir '~/.claude-faro'`,
+and `ccc hosts check studio-faro` must then read `ccc 10 sessions`.

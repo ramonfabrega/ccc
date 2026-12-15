@@ -226,6 +226,12 @@ public final class HostPoller {
             fail("claude not found on PATH (set CCC_CLAUDE to its path)", started: nil)
             return
         }
+        // Standing in a home that is not there is a failure with a reason,
+        // never the empty roster the harness would hand back for it.
+        if cli.host.isLocal, let missing = ClaudeHome.current.missing {
+            fail(missing, started: nil)
+            return
+        }
         let started = ContinuousClock.now
         let reading: ClaudeCLI.RosterReading
         do {
